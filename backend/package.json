@@ -1,0 +1,45 @@
+{
+  "name": "choe-backend",
+  "version": "0.1.0",
+  "description": "Backend NestJS para a plataforma CHOE",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "lint": "tsc --noEmit",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/main",
+    "test": "jest",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "ts-node prisma/seed.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^10.2.3",
+    "@nestjs/core": "^10.2.3",
+    "@nestjs/platform-express": "^10.2.3",
+    "@nestjs/swagger": "^7.2.0",
+    "@prisma/client": "^5.9.0",
+    "argon2": "^0.40.0",
+    "jsonwebtoken": "^9.0.1",
+    "class-transformer": "^0.5.0",
+    "class-validator": "^0.5.0",
+    "reflect-metadata": "^0.3.0",
+    "rxjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^10.2.3",
+    "@nestjs/schematics": "^10.2.3",
+    "@nestjs/testing": "^10.2.3",
+    "@types/express": "^5.0.0",
+    "@types/jest": "^29.0.0",
+    "@types/jsonwebtoken": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "jest": "^29.0.0",
+    "reflect-metadata": "^0.2.2",
+    "prisma": "^5.9.0",
+    "ts-jest": "^29.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.7.3"
+  }
+}

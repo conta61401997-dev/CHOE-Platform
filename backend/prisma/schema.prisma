@@ -1,0 +1,981 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum RoleName {
+  ADMIN
+  MANAGER
+  INSTRUCTOR
+  STUDENT
+  VIEWER
+}
+
+enum PermissionCode {
+  USERS_READ
+  USERS_WRITE
+  ROLES_MANAGE
+  AUDIT_READ
+  STUDY_PLAN_MANAGE
+  STUDY_SESSION_MANAGE
+  AI_INTERACTION_USE
+  CONTENT_MANAGE
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+}
+
+enum SubjectStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum ModuleStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum LessonType {
+  TEXT
+  VIDEO
+  QUIZ
+  MIXED
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  OPEN_ENDED
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum SimulationStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum FlashcardStatus {
+  DRAFT
+  REVIEWING
+  MASTERED
+}
+
+enum ReviewStatus {
+  AGAIN
+  HARD
+  GOOD
+  EASY
+}
+
+enum StudyPlanStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum StudySessionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  PUSH
+}
+
+enum AchievementType {
+  STREAK
+  MILESTONE
+  CERTIFICATE
+  BADGE
+}
+
+enum QuestionStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionValidationStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum QuestionOrigin {
+  MANUAL
+  AI
+  PDF
+  IMPORT
+  OFFICIAL_BANK
+}
+
+enum ResolutionOutcome {
+  CORRECT
+  INCORRECT
+  SKIPPED
+}
+
+enum QuestionVersionChangeType {
+  CREATED
+  UPDATED
+  ARCHIVED
+  RESTORED
+}
+
+model User {
+  id                 String            @id @default(uuid())
+  email              String            @unique
+  username           String?           @unique
+  name               String?
+  passwordHash       String?
+  status             UserStatus        @default(ACTIVE)
+  preferredLanguage  String            @default("pt-BR")
+  metadata           Json?
+  deletedAt          DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  roles                UserRole[]
+  auditLogs            AuditLog[]
+  refreshTokens        RefreshToken[]
+  passwordResetTokens  PasswordResetToken[]
+  studyPlans           StudyPlan[]
+  studySessions        StudySession[]
+  flashcards           Flashcard[]
+  reviews              Review[]
+  achievements         Achievement[]
+  notifications        Notification[]
+  aiConversations      AIConversation[]
+  ownedSubjects        Subject[]         @relation("SubjectOwner")
+  ownedExams           Exam[]            @relation("ExamOwner")
+  uploadedDocuments    PDFDocument[]     @relation("DocumentUploader")
+  ownedSimulations     Simulation[]      @relation("SimulationOwner")
+  questionFavorites    QuestionFavorite[]
+  questionResolutions  QuestionResolution[]
+  questionStats        QuestionUserStat[]
+
+  @@index([deletedAt])
+  @@index([status])
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  name        RoleName         @unique
+  description String?
+  deletedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@index([deletedAt])
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  code        PermissionCode   @unique
+  name        String
+  description String?
+  deletedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  roles       RolePermission[]
+
+  @@index([deletedAt])
+}
+
+model UserRole {
+  id          String    @id @default(uuid())
+  userId      String
+  roleId      String
+  assignedAt  DateTime  @default(now())
+  assignedBy  String?
+  deletedAt   DateTime?
+
+  user        User      @relation(fields: [userId], references: [id])
+  role        Role      @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@index([deletedAt])
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  roleId       String
+  permissionId String
+  deletedAt    DateTime?
+
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+  @@index([deletedAt])
+}
+
+model AuditLog {
+  id          String      @id @default(uuid())
+  actorId     String?
+  action      AuditAction
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  actor       User?       @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([deletedAt])
+}
+
+model RefreshToken {
+  id          String    @id @default(uuid())
+  userId      String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([deletedAt])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(uuid())
+  userId      String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([deletedAt])
+}
+
+model Organization {
+  id          String     @id @default(uuid())
+  name        String
+  slug        String     @unique
+  description String?    @db.Text
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  contests    Contest[]
+
+  @@index([deletedAt])
+}
+
+model Contest {
+  id             String      @id @default(uuid())
+  organizationId String
+  title          String
+  slug           String      @unique
+  year           Int?
+  description    String?     @db.Text
+  deletedAt      DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  exams          Exam[]
+  questions      Question[]
+
+  @@index([organizationId])
+  @@index([year])
+  @@index([deletedAt])
+}
+
+model Subject {
+  id                String        @id @default(uuid())
+  title             String
+  slug              String        @unique
+  description       String?       @db.Text
+  status            SubjectStatus @default(ACTIVE)
+  ownerId           String?
+  defaultLanguage   String        @default("pt-BR")
+  metadata          Json?
+  deletedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  owner       User?         @relation("SubjectOwner", fields: [ownerId], references: [id])
+  modules     Module[]
+  exams       Exam[]
+  studyPlans  StudyPlan[]
+  questions   Question[]
+
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model Module {
+  id                String        @id @default(uuid())
+  subjectId         String
+  title             String
+  slug              String        @unique
+  description       String?       @db.Text
+  order             Int           @default(0)
+  status            ModuleStatus  @default(ACTIVE)
+  defaultLanguage   String        @default("pt-BR")
+  metadata          Json?
+  deletedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  subject     Subject       @relation(fields: [subjectId], references: [id])
+  lessons     Lesson[]
+  exams       Exam[]
+  simulations Simulation[]
+  questions   Question[]
+
+  @@index([subjectId])
+  @@index([deletedAt])
+}
+
+model Lesson {
+  id                String        @id @default(uuid())
+  moduleId          String
+  title             String
+  slug              String        @unique
+  content           String?       @db.Text
+  lessonType        LessonType    @default(TEXT)
+  order             Int           @default(0)
+  defaultLanguage   String        @default("pt-BR")
+  metadata          Json?
+  deletedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  module      Module        @relation(fields: [moduleId], references: [id])
+  questions   Question[]
+  flashcards  Flashcard[]
+  documents   PDFDocument[]
+
+  @@index([moduleId])
+  @@index([deletedAt])
+}
+
+model Question {
+  id                    String                 @id @default(uuid())
+  lessonId              String?
+  subjectId             String?
+  moduleId              String?
+  contestId             String?
+  examId                String?
+  questionText          String                 @db.Text
+  questionTextLocale    Json?
+  questionType          QuestionType           @default(SINGLE_CHOICE)
+  status                QuestionStatus         @default(DRAFT)
+  validationStatus      QuestionValidationStatus @default(PENDING_REVIEW)
+  origin                QuestionOrigin         @default(MANUAL)
+  confidence            Int                    @default(100)
+  explanation           String?                @db.Text
+  officialAnswer        String?                @db.Text
+  difficulty            Int                    @default(1)
+  difficultyScore       Float?                 @default(0)
+  calculatedDifficulty  Float?                 @default(0)
+  easeIndex             Float?                 @default(0)
+  discriminationIndex   Float?                 @default(0)
+  errorRate            Float?                 @default(0)
+  averageResolutionMs  Int?                   @default(0)
+  source                String?
+  year                  Int?
+  keywords              String?
+  version               Int                    @default(1)
+  legalReferences       String?                @db.Text
+  internalComments      String?                @db.Text
+  imageUrls             String?                @db.Text
+  attachmentUrls        String?                @db.Text
+  createdById           String?
+  updatedById           String?
+  reviewedById          String?
+  reviewedAt            DateTime?
+  importBatchId         String?
+  exportBatchId         String?
+  syncSource            String?
+  syncLastSeenAt        DateTime?
+  metadata              Json?
+  deletedAt             DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  lesson                Lesson?                @relation(fields: [lessonId], references: [id])
+  subject               Subject?               @relation(fields: [subjectId], references: [id])
+  module                Module?                @relation(fields: [moduleId], references: [id])
+  contest               Contest?               @relation(fields: [contestId], references: [id])
+  exam                  Exam?                  @relation(fields: [examId], references: [id])
+  alternatives          Alternative[]
+  explanations          QuestionExplanation[]
+  legalReferencesList   QuestionLegalReference[]
+  examQuestions         ExamQuestion[]
+  tags                  QuestionTag[]
+  favorites             QuestionFavorite[]
+  resolutions           QuestionResolution[]
+  stats                 QuestionStat[]
+  versions              QuestionVersion[]
+  userStats             QuestionUserStat[]
+  auditLogs             QuestionAuditLog[]
+  importBatch           QuestionImportBatch?  @relation(fields: [importBatchId], references: [id])
+  exportBatch           QuestionExportBatch?  @relation(fields: [exportBatchId], references: [id])
+
+  @@index([subjectId])
+  @@index([moduleId])
+  @@index([contestId])
+  @@index([examId])
+  @@index([status])
+  @@index([difficulty])
+  @@index([year])
+  @@index([deletedAt])
+}
+
+model QuestionImportBatch {
+  id          String     @id @default(uuid())
+  source      String
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  questions   Question[]
+
+  @@index([source])
+  @@index([deletedAt])
+}
+
+model QuestionExportBatch {
+  id          String     @id @default(uuid())
+  format      String
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  questions   Question[]
+
+  @@index([format])
+  @@index([deletedAt])
+}
+
+model Alternative {
+  id              String    @id @default(uuid())
+  questionId      String
+  text            String    @db.Text
+  isCorrect       Boolean   @default(false)
+  order           Int       @default(0)
+  comment         String?   @db.Text
+  errorRate       Float?    @default(0)
+  metadata        Json?
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  question        Question  @relation(fields: [questionId], references: [id])
+
+  @@index([questionId])
+  @@index([deletedAt])
+}
+
+model Tag {
+  id          String         @id @default(uuid())
+  name        String         @unique
+  slug        String         @unique
+  deletedAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  questions   QuestionTag[]
+
+  @@index([deletedAt])
+}
+
+model QuestionTag {
+  id          String    @id @default(uuid())
+  questionId  String
+  tagId       String
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  question    Question  @relation(fields: [questionId], references: [id])
+  tag         Tag       @relation(fields: [tagId], references: [id])
+
+  @@unique([questionId, tagId])
+  @@index([tagId])
+  @@index([deletedAt])
+}
+
+model QuestionExplanation {
+  id              String    @id @default(uuid())
+  questionId      String
+  explanationText String    @db.Text
+  order           Int       @default(0)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  question        Question  @relation(fields: [questionId], references: [id])
+
+  @@index([questionId])
+  @@index([deletedAt])
+}
+
+model QuestionLegalReference {
+  id            String    @id @default(uuid())
+  questionId    String
+  citation      String    @db.Text
+  url           String?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  question      Question  @relation(fields: [questionId], references: [id])
+
+  @@index([questionId])
+  @@index([deletedAt])
+}
+
+model QuestionVersion {
+  id            String                 @id @default(uuid())
+  questionId    String
+  changeType    QuestionVersionChangeType
+  summary       String?
+  content       Json?
+  authorId      String?
+  locale        String?                @default("pt-BR")
+  deletedAt     DateTime?
+  createdAt     DateTime               @default(now())
+
+  question      Question               @relation(fields: [questionId], references: [id])
+
+  @@index([questionId])
+  @@index([deletedAt])
+}
+
+model QuestionFavorite {
+  id          String    @id @default(uuid())
+  userId      String
+  questionId  String
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+
+  user        User      @relation(fields: [userId], references: [id])
+  question    Question  @relation(fields: [questionId], references: [id])
+
+  @@unique([userId, questionId])
+  @@index([questionId])
+  @@index([deletedAt])
+}
+
+model QuestionResolution {
+  id              String            @id @default(uuid())
+  userId          String
+  questionId      String
+  outcome         ResolutionOutcome
+  responseTimeMs  Int?
+  isRevisited     Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  deletedAt       DateTime?
+
+  user            User              @relation(fields: [userId], references: [id])
+  question        Question          @relation(fields: [questionId], references: [id])
+
+  @@index([userId])
+  @@index([questionId])
+  @@index([deletedAt])
+}
+
+model QuestionStat {
+  id                String    @id @default(uuid())
+  questionId        String
+  totalAttempts     Int       @default(0)
+  correctAttempts   Int       @default(0)
+  averageResponseMs Int       @default(0)
+  difficultyIndex   Float     @default(0)
+  easeIndex         Float     @default(0)
+  discriminationIndex Float     @default(0)
+  errorRate         Float     @default(0)
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+
+  question          Question  @relation(fields: [questionId], references: [id])
+
+  @@unique([questionId])
+  @@index([deletedAt])
+}
+
+model QuestionUserStat {
+  id                String    @id @default(uuid())
+  userId            String
+  questionId        String
+  attempts          Int       @default(0)
+  correctAttempts   Int       @default(0)
+  lastAnsweredAt    DateTime?
+  averageResponseMs Int       @default(0)
+  confidence        Int       @default(100)
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user              User      @relation(fields: [userId], references: [id])
+  question          Question  @relation(fields: [questionId], references: [id])
+
+  @@unique([userId, questionId])
+  @@index([deletedAt])
+}
+
+model Exam {
+  id              String         @id @default(uuid())
+  title           String
+  slug            String         @unique
+  description     String?        @db.Text
+  status          ExamStatus     @default(DRAFT)
+  ownerId         String?
+  subjectId       String?
+  moduleId        String?
+  contestId       String?
+  durationMinutes Int            @default(30)
+  passingScore    Int            @default(70)
+  metadata        Json?
+  deletedAt       DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  owner           User?          @relation("ExamOwner", fields: [ownerId], references: [id])
+  subject         Subject?       @relation(fields: [subjectId], references: [id])
+  module          Module?        @relation(fields: [moduleId], references: [id])
+  contest         Contest?       @relation(fields: [contestId], references: [id])
+  questions       ExamQuestion[]
+  simulations     Simulation[]
+  questionBankQuestions Question[]
+
+  @@index([subjectId])
+  @@index([moduleId])
+  @@index([contestId])
+  @@index([deletedAt])
+}
+
+model QuestionAuditLog {
+  id            String    @id @default(uuid())
+  questionId    String
+  actorId       String?
+  action        AuditAction
+  details       String?   @db.Text
+  metadata      Json?
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime?
+
+  question      Question  @relation(fields: [questionId], references: [id])
+
+  @@index([questionId])
+  @@index([actorId])
+  @@index([deletedAt])
+}
+
+model QuestionRelation {
+  id                 String    @id @default(uuid())
+  questionId         String
+  relatedQuestionId  String
+  relationType       String
+  metadata           Json?
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([questionId])
+  @@index([relatedQuestionId])
+  @@index([deletedAt])
+}
+
+model ExamQuestion {
+  id          String    @id @default(uuid())
+  examId      String
+  questionId  String
+  order       Int       @default(0)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  exam        Exam      @relation(fields: [examId], references: [id])
+  question    Question  @relation(fields: [questionId], references: [id])
+
+  @@unique([examId, questionId])
+  @@index([questionId])
+  @@index([deletedAt])
+}
+
+model Simulation {
+  id          String            @id @default(uuid())
+  title       String
+  slug        String            @unique
+  description String?           @db.Text
+  status      SimulationStatus  @default(DRAFT)
+  ownerId     String?
+  moduleId    String?
+  examId      String?
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  owner       User?             @relation("SimulationOwner", fields: [ownerId], references: [id])
+  module      Module?           @relation(fields: [moduleId], references: [id])
+  exam        Exam?             @relation(fields: [examId], references: [id])
+  conversations AIConversation[]
+
+  @@index([moduleId])
+  @@index([examId])
+  @@index([deletedAt])
+}
+
+model Flashcard {
+  id              String         @id @default(uuid())
+  userId          String
+  lessonId        String?
+  front           String         @db.Text
+  back            String         @db.Text
+  status          FlashcardStatus @default(DRAFT)
+  metadata        Json?
+  deletedAt       DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user            User           @relation(fields: [userId], references: [id])
+  lesson          Lesson?        @relation(fields: [lessonId], references: [id])
+  reviews         Review[]
+
+  @@index([userId])
+  @@index([lessonId])
+  @@index([deletedAt])
+}
+
+model Review {
+  id          String       @id @default(uuid())
+  userId      String
+  flashcardId String
+  status      ReviewStatus @default(GOOD)
+  score       Int          @default(0)
+  reviewedAt  DateTime     @default(now())
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id])
+  flashcard   Flashcard    @relation(fields: [flashcardId], references: [id])
+
+  @@index([userId])
+  @@index([flashcardId])
+  @@index([deletedAt])
+}
+
+model StudyPlan {
+  id          String           @id @default(uuid())
+  userId      String
+  subjectId   String?
+  title       String
+  description String?          @db.Text
+  status      StudyPlanStatus  @default(ACTIVE)
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user        User             @relation(fields: [userId], references: [id])
+  subject     Subject?         @relation(fields: [subjectId], references: [id])
+  sessions    StudySession[]
+
+  @@index([userId])
+  @@index([subjectId])
+  @@index([deletedAt])
+}
+
+model StudySession {
+  id            String            @id @default(uuid())
+  studyPlanId   String
+  userId        String
+  title         String
+  status        StudySessionStatus @default(PLANNED)
+  startedAt     DateTime?
+  endedAt       DateTime?
+  notes         String?           @db.Text
+  metadata      Json?
+  deletedAt     DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  studyPlan     StudyPlan         @relation(fields: [studyPlanId], references: [id])
+  user          User              @relation(fields: [userId], references: [id])
+  conversations AIConversation[]
+
+  @@index([studyPlanId])
+  @@index([userId])
+  @@index([deletedAt])
+}
+
+model PDFDocument {
+  id            String    @id @default(uuid())
+  lessonId      String?
+  uploadedById  String?
+  title         String
+  fileName      String
+  storageKey    String
+  mimeType      String
+  metadata      Json?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  lesson        Lesson?   @relation(fields: [lessonId], references: [id])
+  uploader      User?     @relation("DocumentUploader", fields: [uploadedById], references: [id])
+  chunks        PDFChunk[]
+
+  @@index([lessonId])
+  @@index([uploadedById])
+  @@index([deletedAt])
+}
+
+model PDFChunk {
+  id          String    @id @default(uuid())
+  documentId  String
+  content     String    @db.Text
+  chunkIndex  Int
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  document    PDFDocument @relation(fields: [documentId], references: [id])
+
+  @@index([documentId, chunkIndex])
+  @@index([deletedAt])
+}
+
+model AIConversation {
+  id            String    @id @default(uuid())
+  userId        String
+  studySessionId String?
+  simulationId  String?
+  topic         String?
+  status        String    @default("ACTIVE")
+  metadata      Json?
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user          User      @relation(fields: [userId], references: [id])
+  studySession  StudySession? @relation(fields: [studySessionId], references: [id])
+  simulation    Simulation?   @relation(fields: [simulationId], references: [id])
+  messages      AIMessage[]
+
+  @@index([userId])
+  @@index([studySessionId])
+  @@index([simulationId])
+  @@index([deletedAt])
+}
+
+model AIMessage {
+  id             String         @id @default(uuid())
+  conversationId String
+  role           String
+  content        String         @db.Text
+  metadata       Json?
+  deletedAt      DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  conversation   AIConversation @relation(fields: [conversationId], references: [id])
+
+  @@index([conversationId])
+  @@index([deletedAt])
+}
+
+model Achievement {
+  id          String          @id @default(uuid())
+  userId      String
+  type        AchievementType
+  code        String          @unique
+  title       String
+  description String?         @db.Text
+  achievedAt  DateTime        @default(now())
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  user        User            @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([deletedAt])
+}
+
+model Notification {
+  id            String               @id @default(uuid())
+  userId        String
+  type          NotificationType     @default(INFO)
+  channel       NotificationChannel  @default(IN_APP)
+  title         String
+  body          String?              @db.Text
+  isRead        Boolean              @default(false)
+  metadata      Json?
+  deletedAt     DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  user          User                 @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+  @@index([deletedAt])
+}
